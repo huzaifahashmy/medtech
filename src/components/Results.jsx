@@ -1,145 +1,86 @@
-import { useEffect, useRef, useState } from "react";
-import {
-    AlertTriangle, ArrowRight, BrainCircuit, Check, ChevronDown, FlaskConical, GitCompareArrows, Lightbulb,
-    ListChecks, Loader2, Sparkles, Wand2,
-} from "lucide-react";
+import { useEffect, useState } from "react";
+import { ChevronDown, Loader2 } from "lucide-react";
 import { whatIf } from "../api";
 import { ALL_FIELDS, FEATURE_LABEL, FIELD, formatValue, validate } from "../lib/fields";
-import { HIGH, pct, REFERRAL, tierOf, W_CLINICAL, W_VOICE } from "../lib/risk";
-import { useDebounced } from "../lib/hooks";
-import { InfoTip, NumberField, Segmented, Skeleton, Toggle } from "./ui";
+import { HIGH, pct, REFERRAL, signed, tierOf, W_CLINICAL, W_VOICE } from "../lib/risk";
+import { useAnimated, useDebounced } from "../lib/hooks";
+import { InfoTip, NumberField, RangeScale, Segmented, Skeleton, Toggle } from "./ui";
 
-const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+const RISK_ZONES = [
+    { from: 0, to: REFERRAL, key: "routine" },
+    { from: REFERRAL, to: HIGH, key: "refer" },
+    { from: HIGH, to: 1, key: "urgent" },
+];
+const RISK_TICKS = [
+    { at: REFERRAL, text: `Refer ${Math.round(REFERRAL * 100)}` },
+    { at: HIGH, text: `Urgent ${Math.round(HIGH * 100)}` },
+];
 
-function useAnimated(target, ms = 600) {
-    const [v, setV] = useState(target);
-    const from = useRef(target);
-    useEffect(() => {
-        const a = from.current, t0 = performance.now(), dur = reduceMotion() ? 0 : ms;
-        let raf = 0;
-        const step = (t) => {
-            const k = dur ? Math.min(1, (t - t0) / dur) : 1, e = 1 - Math.pow(1 - k, 3);
-            const x = a + (target - a) * e;
-            from.current = x;
-            setV(x);
-            if (k < 1) raf = requestAnimationFrame(step);
-        };
-        raf = requestAnimationFrame(step);
-        return () => cancelAnimationFrame(raf);
-    }, [target, ms]);
-    return v;
-}
-
-// ------------------------------------------------------------------ gauge
-const CX = 110, CY = 105, R = 86;
-const pt = (t) => [CX + R * Math.cos(Math.PI * (1 - t)), CY - R * Math.sin(Math.PI * (1 - t))];
-const arc = (a, b) => {
-    const [x0, y0] = pt(a), [x1, y1] = pt(b);
-    return `M ${x0.toFixed(2)} ${y0.toFixed(2)} A ${R} ${R} 0 0 1 ${x1.toFixed(2)} ${y1.toFixed(2)}`;
-};
-
-export function RiskGauge({ risk }) {
-    const v = useAnimated(risk);
-    const tier = tierOf(risk);
-    const tick = (t, label) => {
-        const [x0, y0] = [CX + (R - 14) * Math.cos(Math.PI * (1 - t)), CY - (R - 14) * Math.sin(Math.PI * (1 - t))];
-        const [x1, y1] = [CX + (R + 13) * Math.cos(Math.PI * (1 - t)), CY - (R + 13) * Math.sin(Math.PI * (1 - t))];
-        const [lx, ly] = [CX + (R + 26) * Math.cos(Math.PI * (1 - t)), CY - (R + 26) * Math.sin(Math.PI * (1 - t))];
-        return (
-            <g className="g-tick">
-                <line x1={x0} y1={y0} x2={x1} y2={y1} />
-                <text x={lx} y={ly} textAnchor="middle">{label}</text>
-            </g>
-        );
-    };
-    return (
-        <div className="gauge" role="img" aria-label={`Final ALS risk ${pct(risk)}, ${tier.short}`}>
-            <svg viewBox="0 -12 220 130">
-                <path d={arc(0, REFERRAL)} className="g-zone z-low" />
-                <path d={arc(REFERRAL, HIGH)} className="g-zone z-mid" />
-                <path d={arc(HIGH, 1)} className="g-zone z-high" />
-                <path d={arc(0, 1)} className="g-track" />
-                <path d={arc(0, 1)} className="g-fill" pathLength="100" strokeDasharray="100"
-                      strokeDashoffset={100 - Math.max(0.5, v * 100)} style={{ stroke: tier.color }} />
-                {tick(REFERRAL, "29%")}
-                {tick(HIGH, "65%")}
-            </svg>
-            <div className="gauge-center">
-                <span className="gauge-num">{Math.round(v * 100)}<small>%</small></span>
-                <span className="gauge-cap">final ALS risk</span>
-            </div>
-        </div>
-    );
-}
-
-// ------------------------------------------------------------- risk card
-export function RiskCard({ res, voice, emgDone, updating }) {
+// ------------------------------------------------------------- assessment
+export function Assessment({ res, emgDone, updating }) {
     const tier = tierOf(res.final_risk);
+    const v = useAnimated(res.final_risk);
+    const voiceDone = res.voice_risk != null;
     return (
-        <div className={"card risk-card tier-" + tier.key}>
-            <div className="card-head">
-                <h2><BrainCircuit size={18} aria-hidden /> Triage result</h2>
-                {updating && <span className="updating"><Loader2 size={14} className="spin" /> updating</span>}
+        <section className={"assess tier-" + tier.key} style={{ "--tc": tier.color }} aria-labelledby="verdict">
+            <div className="assess-head">
+                <h2 id="verdict" className="verdict">{tier.verdict}</h2>
+                {updating && (
+                    <span className="updating" role="status"><Loader2 size={14} className="spin" aria-hidden /> Updating</span>
+                )}
             </div>
-            <div className="risk-top">
-                <RiskGauge risk={res.final_risk} />
-                <div className="risk-verdict">
-                    <span className="tier-badge" style={{ background: tier.color }}>{tier.short}</span>
-                    <p className="tier-label">{tier.label}</p>
-                    <p className={"refer " + (res.refer ? "yes" : "no")}>
-                        {res.refer ? <ArrowRight size={16} /> : <Check size={16} />}
-                        {res.refer ? "Refer to neurology" : "Below referral threshold"}
-                        <InfoTip text={`Referral threshold ${Math.round(res.referral_threshold * 100)}%: chosen for about 95% sensitivity on the clinical test set (missing early ALS is costlier than an extra referral).`} />
-                    </p>
-                </div>
-            </div>
+            <p className="advice">{tier.advice}</p>
 
-            <div className="fusion">
-                <div className="fusion-part">
-                    <span className="mut small">Clinical exam</span>
-                    <b>{pct(res.clinical_risk)}</b>
-                    <span className="mut small">× {W_CLINICAL}</span>
-                </div>
-                <span className="fusion-op">+</span>
-                <div className={"fusion-part" + (res.voice_risk == null ? " missing" : "")}>
-                    <span className="mut small">Voice biomarker</span>
-                    <b>{res.voice_risk == null ? "—" : pct(res.voice_risk)}</b>
-                    <span className="mut small">{res.voice_risk == null ? "not recorded" : `× ${W_VOICE}`}</span>
-                </div>
-                <span className="fusion-op">=</span>
-                <div className="fusion-part total">
-                    <span className="mut small">Final risk</span>
-                    <b>{pct(res.final_risk)}</b>
-                    <span className="mut small">{res.mode === "clinical+voice" ? "late fusion" : "clinical only"}</span>
-                </div>
-            </div>
-
-            <div className="complete">
-                <div className="complete-row">
-                    <span>Data completeness <InfoTip text="70% for the core exam, +18% when EMG is done, +12% with a voice check. More data means a more reliable estimate." /></span>
-                    <b>{res.confidence_score}%</b>
-                </div>
-                <div className="bar"><i style={{ width: `${res.confidence_score}%` }} /></div>
-                <div className="complete-items small">
-                    <span className="ok"><Check size={13} /> Core exam</span>
-                    <span className={emgDone ? "ok" : "todo"}>
-                        {emgDone ? <Check size={13} /> : "○"} EMG
+            <div className="score-row">
+                <p className="score">
+                    <span className="score-num">{Math.round(v * 100)}<small>%</small></span>
+                    <span className="score-cap">
+                        Final ALS risk
+                        <InfoTip align="start" label="About the thresholds"
+                                 text={`Refer at ${Math.round(res.referral_threshold * 100)}% or more: chosen for about 95% sensitivity on the clinical test set, because missing early ALS costs more than an extra referral. Urgent at ${Math.round(HIGH * 100)}% or more.`} />
                     </span>
-                    <span className={voice ? "ok" : "todo"}>{voice ? <Check size={13} /> : "○"} Voice check</span>
-                </div>
+                </p>
+                <RangeScale value={v} zones={RISK_ZONES} ticks={RISK_TICKS}
+                            label={`Final ALS risk ${pct(res.final_risk)}: ${tier.short}. Referral threshold ${Math.round(REFERRAL * 100)}%, urgent threshold ${Math.round(HIGH * 100)}%.`} />
             </div>
-        </div>
+
+            <table className="basis">
+                <caption className="sr-only">What the score is based on</caption>
+                <tbody>
+                    <tr>
+                        <th scope="row">Clinical exam</th>
+                        <td>{pct(res.clinical_risk)}</td>
+                        <td className="w">{voiceDone ? `weight ${W_CLINICAL}` : "used alone"}</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Voice biomarker</th>
+                        <td>{voiceDone ? pct(res.voice_risk) : "Not recorded"}</td>
+                        <td className="w">{voiceDone ? `weight ${W_VOICE}` : ""}</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">EMG</th>
+                        <td colSpan={2}>{emgDone ? "Done" : "Not done"}</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">
+                            <span className="with-tip">
+                                Data completeness
+                                <InfoTip align="start" text="70% for the core exam, plus 18% when EMG is done and 12% with a voice check. More data gives a more reliable estimate." />
+                            </span>
+                        </th>
+                        <td colSpan={2}>{res.confidence_score}%</td>
+                    </tr>
+                </tbody>
+            </table>
+        </section>
     );
 }
 
 export function BulbarAlert() {
     return (
-        <div className="alert-banner" role="alert">
-            <AlertTriangle size={20} aria-hidden />
-            <div>
-                <b>Subclinical bulbar signal</b>
-                <p>The voice acoustics look ALS-like even though no speech change was reported. Consider a formal speech and swallow assessment.</p>
-            </div>
+        <div className="bulbar" role="alert">
+            <b>Possible early bulbar involvement</b>
+            <p>The voice acoustics look ALS-like although no speech change was reported. Consider a formal speech and swallow assessment.</p>
         </div>
     );
 }
@@ -150,17 +91,15 @@ function Diverging({ rows, max }) {
         <ul className="div-bars">
             {rows.map((r) => (
                 <li key={r.name}>
-                    <span className="db-label">
+                    <span className="db-label" title={r.value != null ? `${r.name}: ${r.value}` : r.name}>
                         {r.name}
-                        {r.value != null && <small className="mut"> · {r.value}</small>}
+                        {r.value != null && <small>{r.value}</small>}
                     </span>
                     <span className="db-track" aria-hidden>
                         <i className={r.impact >= 0 ? "up" : "down"}
                            style={{ width: `${(Math.abs(r.impact) / max) * 50}%`, [r.impact >= 0 ? "left" : "right"]: "50%" }} />
                     </span>
-                    <span className={"db-val mono " + (r.impact >= 0 ? "up" : "down")}>
-                        {r.impact > 0 ? "+" : ""}{r.impact.toFixed(2)}
-                    </span>
+                    <span className={"db-val " + (r.impact >= 0 ? "up" : "down")}>{signed(r.impact)}</span>
                 </li>
             ))}
         </ul>
@@ -177,51 +116,50 @@ export function Drivers({ res, patient }) {
     const rows = detail ? feats : dom;
     const max = Math.max(0.5, ...rows.map((r) => Math.abs(r.impact)));
     return (
-        <div className="card">
-            <div className="card-head">
-                <h2><Lightbulb size={18} aria-hidden /> Why this score</h2>
-                <Segmented label="Detail level" value={detail} onChange={setDetail}
-                           options={[[false, "Domains"], [true, "Findings"]]} />
+        <section className="rsect" aria-labelledby="drivers-h">
+            <div className="rsect-head">
+                <h3 id="drivers-h">What moved the score</h3>
+                <Segmented label="Group by" value={detail} onChange={setDetail}
+                           options={[[false, "By domain"], [true, "By finding"]]} />
             </div>
-            <div className="legend small">
-                <span><i className="sw up" /> raises ALS risk</span>
-                <span><i className="sw down" /> lowers ALS risk</span>
-                <InfoTip text="Exact TreeSHAP values of the clinical model in log-odds. Domains are the sum of their findings. Values show how much each item moved this patient's score away from the average patient." />
-            </div>
+            <p className="legend">
+                <span><i className="sw up" /> Raises risk</span>
+                <span><i className="sw down" /> Lowers risk</span>
+                <InfoTip text="Exact TreeSHAP values of the clinical model, in log-odds. A domain is the sum of its findings. Each value shows how far that item moved this patient's score away from the average patient." />
+            </p>
             <Diverging rows={rows} max={max} />
-            <p className="summary"><Sparkles size={16} aria-hidden /> {res.clinical_summary}</p>
-        </div>
+            <p className="summary">{res.clinical_summary}</p>
+        </section>
     );
 }
 
 // ------------------------------------------------------- recommendations
 export function Recommendations({ recs, ordered, setOrdered }) {
     return (
-        <div className="card">
-            <div className="card-head">
-                <h2><ListChecks size={18} aria-hidden /> Recommended next steps</h2>
+        <section className="rsect" aria-labelledby="recs-h">
+            <div className="rsect-head">
+                <h3 id="recs-h">Suggested work-up</h3>
             </div>
-            {recs.length === 0 && <p className="mut">No additional work-up suggested by the model.</p>}
+            {recs.length === 0 && <p className="mut">The model suggests no further tests.</p>}
             <ul className="recs">
                 {recs.map((r) => {
                     const on = ordered.includes(r.test);
                     return (
-                        <li key={r.test} className={on ? "done" : ""}>
-                            <button type="button" role="checkbox" aria-checked={on} className="check"
-                                    aria-label={`Mark "${r.test}" as ordered`}
-                                    onClick={() => setOrdered((o) => (on ? o.filter((x) => x !== r.test) : [...o, r.test]))}>
-                                {on && <Check size={14} />}
-                            </button>
-                            <div>
-                                <b><FlaskConical size={14} aria-hidden /> {r.test}</b>
-                                <span>{r.reason}</span>
-                            </div>
+                        <li key={r.test}>
+                            <label className="rec">
+                                <input type="checkbox" checked={on}
+                                       onChange={() => setOrdered((o) => (on ? o.filter((x) => x !== r.test) : [...o, r.test]))} />
+                                <span>
+                                    <b>{r.test}{on && <em className="ordered">Ordered</em>}</b>
+                                    <span className="rec-why">{r.reason}</span>
+                                </span>
+                            </label>
                         </li>
                     );
                 })}
             </ul>
-            {recs.length > 0 && <p className="mut small">Tick items as ordered; they are listed in the referral letter.</p>}
-        </div>
+            {recs.length > 0 && <p className="note">Tick a test once it is ordered. The referral letter lists it as ordered.</p>}
+        </section>
     );
 }
 
@@ -269,12 +207,12 @@ export function WhatIf({ patient, voiceRisk, onApply, toast }) {
     const n = Object.keys(changes).length;
     const f = FIELD[pick];
     return (
-        <div className="card">
-            <div className="card-head">
-                <h2><GitCompareArrows size={18} aria-hidden /> What-if simulator</h2>
-                {n > 0 && <button type="button" className="btn ghost sm" onClick={() => setOv({})}>Reset</button>}
+        <section className="rsect" aria-labelledby="whatif-h">
+            <div className="rsect-head">
+                <h3 id="whatif-h">What if</h3>
+                {n > 0 && <button type="button" className="btn sm" onClick={() => setOv({})}>Clear changes</button>}
             </div>
-            <p className="mut small">Explore how one more test result or finding would change the triage.</p>
+            <p className="note">See how one more test result or finding would change the assessment. The exam is not changed until you apply it.</p>
             <div className="chips">
                 {PRESETS.map(([label, o]) => {
                     const active = Object.entries(o).every(([k, v]) => changes[k] === v);
@@ -294,7 +232,7 @@ export function WhatIf({ patient, voiceRisk, onApply, toast }) {
                 })}
             </div>
             <details className="custom-wi">
-                <summary><Wand2 size={14} aria-hidden /> Change any finding <ChevronDown size={14} className="chev" aria-hidden /></summary>
+                <summary>Change any finding <ChevronDown size={15} className="chev" aria-hidden /></summary>
                 <div className="custom-row">
                     <select value={pick} onChange={(e) => setPick(e.target.value)} aria-label="Finding to change">
                         {ALL_FIELDS.map((x) => <option key={x.key} value={x.key}>{x.label}</option>)}
@@ -306,10 +244,10 @@ export function WhatIf({ patient, voiceRisk, onApply, toast }) {
 
             {n > 0 && (
                 <div className="wi-result">
-                    <ul className="wi-changes small">
+                    <ul className="wi-changes">
                         {Object.entries(changes).map(([k, v]) => (
                             <li key={k}>
-                                {FIELD[k].label}: <s className="mut">{formatValue(k, patient[k])}</s> → <b>{formatValue(k, v)}</b>
+                                {FIELD[k].label}: <s>{formatValue(k, patient[k])}</s> <b>{formatValue(k, v)}</b>
                             </li>
                         ))}
                     </ul>
@@ -318,46 +256,44 @@ export function WhatIf({ patient, voiceRisk, onApply, toast }) {
                     ) : (
                         <>
                             <div className="wi-bars">
-                                {[["Now", out.original_risk], ["If changed", out.simulated_risk]].map(([l, r]) => (
+                                {[["Now", out.original_risk], ["With changes", out.simulated_risk]].map(([l, r]) => (
                                     <div key={l} className="wi-bar">
-                                        <span className="small mut">{l}</span>
+                                        <span>{l}</span>
                                         <span className="wi-track"><i style={{ width: `${r * 100}%`, background: tierOf(r).color }} /></span>
-                                        <b className="mono">{pct(r)}</b>
+                                        <b>{pct(r)}</b>
                                     </div>
                                 ))}
                             </div>
                             <p className="wi-delta">
                                 <b className={out.delta > 0.005 ? "up" : out.delta < -0.005 ? "down" : ""}>
-                                    {out.delta > 0 ? "+" : ""}{Math.round(out.delta * 100)} points
+                                    {signed(Math.round(out.delta * 100), 0)} points
                                 </b>
                                 {out.updated_risk_tier !== out.original_risk_tier
-                                    ? <> · tier changes to <b>{tierOf(out.simulated_risk).short}</b></>
-                                    : <> · tier unchanged</>}
+                                    ? <>, which changes the category to <b>{tierOf(out.simulated_risk).short.toLowerCase()}</b>.</>
+                                    : <>. The category stays the same.</>}
                             </p>
                             <button type="button" className="btn sm" onClick={() => {
                                 onApply(changes);
                                 setOv({});
                             }}>
-                                Apply to patient
+                                Apply to exam
                             </button>
                         </>
                     )}
                 </div>
             )}
-        </div>
+        </section>
     );
 }
 
 export function ResultsSkeleton() {
     return (
-        <div className="card">
-            <Skeleton h={22} w="40%" />
-            <div style={{ height: 14 }} />
-            <Skeleton h={130} r={12} />
-            <div style={{ height: 14 }} />
+        <div className="pane-loading" aria-label="Loading assessment">
+            <Skeleton h={28} w="70%" />
+            <Skeleton h={16} w="90%" />
+            <Skeleton h={52} />
             <Skeleton h={14} />
-            <div style={{ height: 8 }} />
-            <Skeleton h={14} w="70%" />
+            <Skeleton h={14} w="60%" />
         </div>
     );
 }

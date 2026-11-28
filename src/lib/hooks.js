@@ -19,13 +19,37 @@ const store = {
     },
 };
 
+const systemTheme = () => (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+
 export function useTheme() {
-    const [theme, setTheme] = useState(() => store.get("nt-theme", "light"));
+    const [theme, setTheme] = useState(() => store.get("nt-theme", systemTheme()));
     useEffect(() => {
         document.documentElement.dataset.theme = theme;
         store.set("nt-theme", theme);
     }, [theme]);
     return [theme, () => setTheme((t) => (t === "light" ? "dark" : "light"))];
+}
+
+const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+/** Eases a number towards its target, so a score visibly moves when an input changes. */
+export function useAnimated(target, ms = 450) {
+    const [v, setV] = useState(target);
+    const from = useRef(target);
+    useEffect(() => {
+        const a = from.current, t0 = performance.now(), dur = reduceMotion() ? 0 : ms;
+        let raf = 0;
+        const step = (t) => {
+            const k = dur ? Math.min(1, (t - t0) / dur) : 1, e = 1 - Math.pow(1 - k, 3);
+            const x = a + (target - a) * e;
+            from.current = x;
+            setV(x);
+            if (k < 1) raf = requestAnimationFrame(step);
+        };
+        raf = requestAnimationFrame(step);
+        return () => cancelAnimationFrame(raf);
+    }, [target, ms]);
+    return v;
 }
 
 export function useDebounced(value, ms = 250) {

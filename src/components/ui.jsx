@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { Info, Minus, Plus, X } from "lucide-react";
 
-export function InfoTip({ text, label = "More information" }) {
+/** Small (i) button with a definition, for numbers and terms that are not field labels. */
+export function InfoTip({ text, label = "More information", align = "center" }) {
     const id = useId();
     return (
-        <span className="tip">
+        <span className={"tip tip-" + align}>
             <button type="button" className="tip-btn" aria-label={label} aria-describedby={id}>
                 <Info size={14} aria-hidden />
             </button>
@@ -15,19 +16,18 @@ export function InfoTip({ text, label = "More information" }) {
     );
 }
 
-export function Toggle({ checked, onChange, label }) {
+/** A label with a dotted underline that explains itself on hover or keyboard focus. */
+export function Term({ children, text, align = "start" }) {
+    const id = useId();
     return (
-        <button
-            type="button"
-            role="switch"
-            aria-checked={!!checked}
-            aria-label={label}
-            className={"switch" + (checked ? " on" : "")}
-            onClick={() => onChange(checked ? 0 : 1)}
-        >
-            <span className="switch-knob" />
-            <span className="switch-text">{checked ? "Yes" : "No"}</span>
-        </button>
+        <span className={"tip tip-" + align}>
+            <button type="button" className="term" aria-describedby={id}>
+                {children}
+            </button>
+            <span role="tooltip" id={id} className="tip-body">
+                {text}
+            </span>
+        </span>
     );
 }
 
@@ -62,10 +62,16 @@ export function Segmented({ value, options, onChange, label }) {
     );
 }
 
+/** Present / absent findings use the same control as every other finding: a No | Yes choice. */
+const YES_NO = [[0, "No"], [1, "Yes"]];
+export function Toggle({ checked, onChange, label }) {
+    return <Segmented value={checked ? 1 : 0} options={YES_NO} onChange={onChange} label={label} />;
+}
+
 export function NumberField({ value, onChange, min, max, step, unit, label, error }) {
     const [text, setText] = useState(String(value ?? ""));
     const [prev, setPrev] = useState(value);
-    // keep the text box in sync when the value changes from outside (demo case, reset, what-if apply)
+    // keep the text box in sync when the value changes from outside (example case, reset, what-if apply)
     if (value !== prev) {
         setPrev(value);
         if (!(Number(text) === value && text !== "")) setText(String(value ?? ""));
@@ -105,8 +111,33 @@ export function NumberField({ value, onChange, min, max, step, unit, label, erro
     );
 }
 
-export function Modal({ open, onClose, title, icon, children, wide }) {
+/**
+ * A 0–100 reference scale, read like a lab result against its reference interval.
+ * zones: [{ from, to, key }] in 0–1; ticks: [{ at, text }]; value in 0–1.
+ */
+export function RangeScale({ value, zones, ticks, label }) {
+    const at = (x) => `${Math.min(100, Math.max(0, x * 100))}%`;
+    return (
+        <div className="scale" role="img" aria-label={label}>
+            <div className="scale-track">
+                {zones.map((z) => (
+                    <span key={z.key} className={"scale-zone zone-" + z.key} style={{ left: at(z.from), width: at(z.to - z.from) }} />
+                ))}
+                {ticks.map((t) => <span key={t.at} className="scale-tick" style={{ left: at(t.at) }} />)}
+                <span className="scale-marker" style={{ left: at(value) }} />
+            </div>
+            <div className="scale-axis" aria-hidden>
+                <span className="axis-start">0</span>
+                {ticks.map((t) => <span key={t.at} style={{ left: at(t.at) }}>{t.text}</span>)}
+                <span className="axis-end">100</span>
+            </div>
+        </div>
+    );
+}
+
+export function Modal({ open, onClose, title, children, wide }) {
     const ref = useRef(null);
+    const id = useId();
     useEffect(() => {
         const d = ref.current;
         if (!d) return;
@@ -119,14 +150,11 @@ export function Modal({ open, onClose, title, icon, children, wide }) {
             className={"modal" + (wide ? " wide" : "")}
             onClose={onClose}
             onClick={(e) => e.target === ref.current && onClose()}
-            aria-labelledby="modal-title"
+            aria-labelledby={id}
         >
             <div className="modal-inner">
                 <header className="modal-head">
-                    <h2 id="modal-title">
-                        {icon}
-                        {title}
-                    </h2>
+                    <h2 id={id}>{title}</h2>
                     <button className="icon-btn" aria-label="Close" onClick={onClose}>
                         <X size={18} />
                     </button>
@@ -137,6 +165,6 @@ export function Modal({ open, onClose, title, icon, children, wide }) {
     );
 }
 
-export const Skeleton = ({ h = 16, w = "100%", r = 6 }) => (
-    <span className="skeleton" style={{ height: h, width: w, borderRadius: r }} aria-hidden />
+export const Skeleton = ({ h = 16, w = "100%" }) => (
+    <span className="skeleton" style={{ height: h, width: w }} aria-hidden />
 );

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AudioLines, BarChart3, BrainCircuit, ClipboardList, GitMerge, Loader2, ShieldCheck } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { getBenchmarks } from "../api";
 import { Modal } from "./ui";
 
@@ -23,24 +23,24 @@ export function ValidationModal({ open, onClose }) {
     const block = (title, sub, rows) => (
         <section className="bench">
             <h3>{title}</h3>
-            <p className="mut small">{sub}</p>
+            <p>{sub}</p>
             <table>
                 <tbody>
                     {rows.map(([k, v]) => (
-                        <tr key={k}><td>{k}</td><td className="mono">{v}</td></tr>
+                        <tr key={k}><td>{k}</td><td>{v}</td></tr>
                     ))}
                 </tbody>
             </table>
         </section>
     );
     return (
-        <Modal open={open} onClose={onClose} title="Model validation" icon={<ShieldCheck size={20} aria-hidden />} wide>
+        <Modal open={open} onClose={onClose} title="Model validation" wide>
             {err && <p className="inline-error">{err}</p>}
-            {!data && !err && <p className="mut"><Loader2 className="spin" size={16} /> Loading live figures…</p>}
+            {!data && !err && <p className="analysing"><Loader2 className="spin" size={16} aria-hidden /> Loading the current figures</p>}
             {data && (
                 <div className="bench-grid">
-                    {block("Voice model", "Real recordings · VOC-ALS · 102 ALS / 51 healthy speakers", data.voice)}
-                    {block("Clinical triage model", "XGBoost + isotonic calibration · Gold-Coast logic", data.clinical)}
+                    {block("Voice model", "Real recordings from VOC-ALS: 102 ALS and 51 healthy speakers.", data.voice)}
+                    {block("Clinical triage model", "XGBoost with isotonic calibration, built on Gold Coast criteria logic.", data.clinical)}
                 </div>
             )}
             <section className="limits">
@@ -57,18 +57,17 @@ export function ValidationModal({ open, onClose }) {
 
 export function HowItWorksModal({ open, onClose }) {
     const steps = [
-        [ClipboardList, "1 · Clinical exam", "13 findings (UMN, LMN, bulbar, course, EMG, sensory) plus two Gold-Coast flags derived from them."],
-        [BrainCircuit, "2 · Clinical model", "Calibrated XGBoost gives P(ALS). TreeSHAP explains every finding's push up or down."],
-        [AudioLines, "3 · Voice biomarker", "A sustained “aaah” is analysed for jitter, shimmer, HNR, CPPS and MFCCs at 8 kHz; a logistic regression trained on VOC-ALS scores it."],
-        [GitMerge, "4 · Late fusion", "Final risk = 0.75 × clinical + 0.25 × voice. Without a usable recording the clinical score is used alone."],
-        [BarChart3, "5 · Triage", "≥ 65% high priority · ≥ 29% refer (≈95% sensitivity) · otherwise routine follow-up, with suggested next tests."],
+        ["Clinical exam", "13 findings across history, upper and lower motor neuron signs, bulbar signs, EMG and sensory symptoms, plus two Gold Coast flags derived from them."],
+        ["Clinical model", "A calibrated XGBoost model gives the probability of ALS. TreeSHAP shows how much each finding pushed that probability up or down."],
+        ["Voice biomarker", "A sustained “aaah” is analysed for jitter, shimmer, HNR, CPPS and MFCCs at 8 kHz, then scored by a logistic regression trained on VOC-ALS."],
+        ["Late fusion", "Final risk = 0.75 × clinical + 0.25 × voice. Without a usable recording, the clinical score is used alone."],
+        ["Triage", "65% or more is an urgent referral. 29% or more is a referral, which catches about 95% of ALS cases. Below that, routine follow-up. Each result comes with suggested next tests."],
     ];
     return (
-        <Modal open={open} onClose={onClose} title="How NeuroTriage works" icon={<GitMerge size={20} aria-hidden />} wide>
+        <Modal open={open} onClose={onClose} title="How NeuroTriage works" wide>
             <ol className="how">
-                {steps.map(([I, t, d]) => (
+                {steps.map(([t, d]) => (
                     <li key={t}>
-                        <span className="how-icon"><I size={20} aria-hidden /></span>
                         <div>
                             <b>{t}</b>
                             <p>{d}</p>
@@ -76,8 +75,8 @@ export function HowItWorksModal({ open, onClose }) {
                     </li>
                 ))}
             </ol>
-            <p className="mut small">
-                Tip: every <b>ⓘ</b> icon explains a finding or a number. Use the what-if simulator to see which test would change the triage most.
+            <p className="note">
+                Hover or focus any underlined term to see its definition. Use “What if” to see which test would change the assessment most.
             </p>
         </Modal>
     );

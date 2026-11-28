@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { SECTIONS, formatValue, VOICE_METRICS } from "../lib/fields";
-import { pct, tierOf } from "../lib/risk";
+import { pct, signed, tierOf, VOICE_BAND } from "../lib/risk";
 
 export default function Report({ res, patient, meta, voice, ordered }) {
     const [now, setNow] = useState(() => new Date());
@@ -18,7 +18,7 @@ export default function Report({ res, patient, meta, voice, ordered }) {
             <header className="rp-head">
                 <div>
                     <h1>Neurology referral brief</h1>
-                    <p>NeuroTriage · Early ALS clinical decision support</p>
+                    <p>Prepared with NeuroTriage, early ALS referral support</p>
                 </div>
                 <div className="rp-meta">
                     <span>{now.toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" })}</span>
@@ -45,7 +45,7 @@ export default function Report({ res, patient, meta, voice, ordered }) {
             <section className="rp-result" style={{ borderColor: tier.color }}>
                 <div className="rp-score">
                     <b>{pct(res.final_risk)}</b>
-                    <span>final ALS risk</span>
+                    <span>Final ALS risk</span>
                 </div>
                 <div>
                     <h2>{tier.label}</h2>
@@ -83,7 +83,7 @@ export default function Report({ res, patient, meta, voice, ordered }) {
                             {top.map((d) => (
                                 <tr key={d.domain}>
                                     <td>{d.domain}</td>
-                                    <td className="rp-num">{d.impact > 0 ? "+" : ""}{d.impact.toFixed(2)}</td>
+                                    <td className="rp-num">{signed(d.impact)}</td>
                                 </tr>
                             ))}
                         </tbody>
@@ -93,7 +93,7 @@ export default function Report({ res, patient, meta, voice, ordered }) {
                             <h3>Voice biomarker (sustained /a/)</h3>
                             <table className="rp-table">
                                 <tbody>
-                                    <tr><td>Voice score</td><td className="rp-num">{pct(v.voice_risk_score)} ({v.band})</td></tr>
+                                    <tr><td>Voice score</td><td className="rp-num">{pct(v.voice_risk_score)} ({VOICE_BAND[v.band]?.label.toLowerCase() ?? v.band})</td></tr>
                                     {VOICE_METRICS.map((m) => (
                                         <tr key={m.key}>
                                             <td>{m.label}</td>
@@ -113,7 +113,7 @@ export default function Report({ res, patient, meta, voice, ordered }) {
                     {res.next_test_recommendations.map((r) => (
                         <li key={r.test}>
                             <span className="box">{ordered.includes(r.test) ? "✓" : ""}</span>
-                            <b>{r.test}</b>: {r.reason} {ordered.includes(r.test) && <i>(ordered)</i>}
+                            <span><b>{r.test}</b>: {r.reason} {ordered.includes(r.test) && <i>(ordered)</i>}</span>
                         </li>
                     ))}
                 </ul>

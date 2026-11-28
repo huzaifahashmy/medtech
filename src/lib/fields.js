@@ -3,8 +3,7 @@
 export const SECTIONS = [
     {
         id: "course",
-        title: "Demographics & course",
-        icon: "user",
+        title: "History and course",
         fields: [
             { key: "age", label: "Age", type: "num", min: 18, max: 100, step: 1, unit: "years",
               help: "Age at assessment. ALS incidence peaks between 55 and 75." },
@@ -20,7 +19,6 @@ export const SECTIONS = [
     {
         id: "lmn",
         title: "Lower motor neuron signs",
-        icon: "activity",
         fields: [
             { key: "muscle_twitching", label: "Fasciculations", type: "tog",
               help: "Visible muscle twitching. Common in ALS, but also benign on its own (benign fasciculation syndrome)." },
@@ -31,7 +29,6 @@ export const SECTIONS = [
     {
         id: "umn",
         title: "Upper motor neuron signs",
-        icon: "zap",
         fields: [
             { key: "reflex_abnormalities", label: "Reflexes", type: "seg",
               options: [[0, "Normal"], [1, "Reduced"], [2, "Brisk"]],
@@ -42,8 +39,7 @@ export const SECTIONS = [
     },
     {
         id: "bulbar",
-        title: "Bulbar & respiratory",
-        icon: "mic",
+        title: "Bulbar and respiratory",
         fields: [
             { key: "speech_changes", label: "Dysarthria", type: "seg",
               options: [[0, "None"], [1, "Mild"], [2, "Severe"]],
@@ -57,8 +53,7 @@ export const SECTIONS = [
     },
     {
         id: "diag",
-        title: "Diagnostics & mimic filter",
-        icon: "stethoscope",
+        title: "EMG and sensory",
         fields: [
             { key: "emg_findings", label: "EMG", type: "seg",
               options: [[null, "Not done"], [0, "Normal"], [1, "Denervation"]],
@@ -89,8 +84,8 @@ export const NEW_PATIENT = {
 
 export const DEMO_CASES = [
     {
-        id: "als", title: "Early suspected ALS", tag: "Typical",
-        blurb: "62 y · mixed UMN + LMN signs in 2 regions, mild dysarthria, EMG not done",
+        id: "als", title: "Early suspected ALS",
+        blurb: "62-year-old man. Mixed upper and lower motor neuron signs in 2 regions, mild dysarthria, EMG not yet done.",
         sex: "M",
         patient: { age: 62, symptom_duration_months: 8, progressive_weakness: 1, affected_regions_count: 2,
                    muscle_twitching: 1, muscle_atrophy: 1, reflex_abnormalities: 2, muscle_stiffness: 1,
@@ -98,8 +93,8 @@ export const DEMO_CASES = [
                    sensory_loss_or_pain: 0 },
     },
     {
-        id: "mimic", title: "ALS mimic (myelopathy)", tag: "Mimic",
-        blurb: "64 y · weakness with brisk reflexes but sensory symptoms",
+        id: "mimic", title: "ALS mimic (myelopathy)",
+        blurb: "64-year-old woman. Weakness with brisk reflexes, but also sensory symptoms.",
         sex: "F",
         patient: { age: 64, symptom_duration_months: 14, progressive_weakness: 1, affected_regions_count: 2,
                    muscle_twitching: 1, muscle_atrophy: 1, reflex_abnormalities: 2, muscle_stiffness: 0,
@@ -107,8 +102,8 @@ export const DEMO_CASES = [
                    sensory_loss_or_pain: 1 },
     },
     {
-        id: "bfs", title: "Benign fasciculations", tag: "Benign",
-        blurb: "34 y · twitching only, no weakness, normal EMG",
+        id: "bfs", title: "Benign fasciculations",
+        blurb: "34-year-old woman. Twitching only, no weakness, normal EMG.",
         sex: "F",
         patient: { age: 34, symptom_duration_months: 3, progressive_weakness: 0, affected_regions_count: 1,
                    muscle_twitching: 1, muscle_atrophy: 0, reflex_abnormalities: 0, muscle_stiffness: 0,

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { AudioLines, Loader2, Mic, Pause, Play, RefreshCw, Square, Trash2, Upload } from "lucide-react";
+import { Loader2, Mic, Pause, Play, Upload } from "lucide-react";
 import { predictVoice } from "../api";
 import { record, toWav } from "../lib/recorder";
 import { VOICE_METRICS } from "../lib/fields";
-import { pct, VOICE_BAND } from "../lib/risk";
-import { InfoTip } from "./ui";
+import { pct, signed, VOICE_BAND } from "../lib/risk";
+import { InfoTip, RangeScale } from "./ui";
 
 export const RECORD_SECONDS = 5;
 const ACCEPT = ".wav,.flac,.mp3,.m4a,.ogg,.webm,.aiff,audio/*";
@@ -25,19 +25,28 @@ const humanFeature = (f) => {
     return names[f] || f.replace(/_/g, " ");
 };
 
+const VOICE_ZONES = [
+    { from: 0, to: 0.4, key: "routine" },
+    { from: 0.4, to: 0.5, key: "refer" },
+    { from: 0.5, to: 1, key: "urgent" },
+];
+const VOICE_TICKS = [{ at: 0.4, text: "40" }, { at: 0.5, text: "50" }];
+
 function Waveform({ peaks, progress = 0 }) {
-    if (!peaks) return null;
-    const w = 3, gap = 1.5, h = 44;
+    if (!peaks) return <div className="wave-box" />;
+    const w = 2, gap = 1, h = 44;
     return (
-        <svg className="wave" viewBox={`0 0 ${peaks.length * (w + gap)} ${h}`} preserveAspectRatio="none" aria-hidden>
-            {peaks.map((p, i) => {
-                const bh = Math.max(2, p * h);
-                return (
-                    <rect key={i} x={i * (w + gap)} y={(h - bh) / 2} width={w} height={bh} rx={1.5}
-                          className={i / peaks.length <= progress ? "played" : ""} />
-                );
-            })}
-        </svg>
+        <div className="wave-box">
+            <svg className="wave" viewBox={`0 0 ${peaks.length * (w + gap)} ${h}`} preserveAspectRatio="none" aria-hidden>
+                {peaks.map((p, i) => {
+                    const bh = Math.max(1.5, p * h);
+                    return (
+                        <rect key={i} x={i * (w + gap)} y={(h - bh) / 2} width={w} height={bh}
+                              className={i / peaks.length <= progress ? "played" : ""} />
+                    );
+                })}
+            </svg>
+        </div>
     );
 }
 
@@ -47,12 +56,12 @@ function Player({ clip }) {
     const [prog, setProg] = useState(0);
     return (
         <div className="player">
-            <button type="button" className="icon-btn round" aria-label={playing ? "Pause recording" : "Play recording"}
+            <button type="button" className="play-btn" aria-label={playing ? "Pause recording" : "Play recording"}
                     onClick={() => (playing ? audio.current.pause() : audio.current.play())}>
                 {playing ? <Pause size={16} /> : <Play size={16} />}
             </button>
             <Waveform peaks={clip.peaks} progress={prog} />
-            <span className="mut small mono">{clip.duration ? `${clip.duration.toFixed(1)} s` : ""}</span>
+            <span className="player-time">{clip.duration ? `${clip.duration.toFixed(1)} s` : ""}</span>
             <audio
                 ref={audio}
                 src={clip.url}
@@ -69,25 +78,18 @@ function Player({ clip }) {
     );
 }
 
-function ScoreBar({ score, band }) {
+function VoiceScore({ score, band }) {
     const b = VOICE_BAND[band];
     return (
-        <div className="vscore">
+        <div className="vscore" style={{ "--bc": b.color }}>
             <div className="vscore-top">
-                <span className="vscore-num" style={{ color: b.color }}>{pct(score)}</span>
-                <span className="pill" style={{ background: b.color }}>{b.label}</span>
-                <InfoTip text="Probability of an ALS-like voice under an even 50/50 prior (50% = neutral). Healthy speakers' median is about 41%, ALS speakers' about 55%. Validated AUC 0.73 on 153 real speakers." />
+                <span className="vscore-num">{pct(score)}</span>
+                <span className="vband">{b.label}</span>
+                <InfoTip align="end" text="Probability of an ALS-like voice under an even 50/50 prior, so 50% is neutral. Healthy speakers' median is about 41% and ALS speakers' about 55%. Validated AUC 0.73 on 153 real speakers." />
             </div>
-            <div className="vscale" aria-hidden>
-                <span className="z z-low" style={{ width: "40%" }} />
-                <span className="z z-mid" style={{ width: "10%" }} />
-                <span className="z z-high" style={{ width: "50%" }} />
-                <span className="vmark" style={{ left: `${score * 100}%` }} />
-            </div>
-            <div className="vscale-labels mut small" aria-hidden>
-                <span>0</span><span style={{ left: "40%" }}>40</span><span style={{ left: "50%" }}>50</span><span style={{ left: "100%" }}>100</span>
-            </div>
-            <p className="small">{b.text}</p>
+            <RangeScale value={score} zones={VOICE_ZONES} ticks={VOICE_TICKS}
+                        label={`Voice score ${pct(score)}, ${b.label}. Typical below 40, borderline 40 to 50, ALS-like above 50.`} />
+            <p className="vscore-text">{b.text}</p>
         </div>
     );
 }
@@ -95,31 +97,39 @@ function ScoreBar({ score, band }) {
 function Metrics({ v }) {
     const ref = v.reference_values || {};
     return (
-        <table className="metrics">
-            <thead>
-                <tr><th>Measure</th><th>Patient</th><th>Healthy</th><th>ALS</th><th aria-label="Closer to" /></tr>
-            </thead>
-            <tbody>
-                {VOICE_METRICS.map((m) => {
-                    const val = v[m.key], r = ref[m.ref];
-                    const closer = val == null || !r ? null
-                        : Math.abs(val - r.HC_median) <= Math.abs(val - r.ALS_median) ? "healthy" : "als";
-                    return (
-                        <tr key={m.key}>
-                            <td>{m.label} <InfoTip text={m.help} /></td>
-                            <td className="mono"><b>{val ?? "—"}</b> <span className="mut">{m.unit}</span></td>
-                            <td className="mono mut">{r ? r.HC_median.toFixed(2) : "—"}</td>
-                            <td className="mono mut">{r ? r.ALS_median.toFixed(2) : "—"}</td>
-                            <td>{closer && <span className={"dot-tag " + closer}>{closer === "als" ? "ALS-like" : "typical"}</span>}</td>
-                        </tr>
-                    );
-                })}
-            </tbody>
-        </table>
+        <div className="table-wrap">
+            <table className="metrics">
+                <thead>
+                    <tr>
+                        <th>Measure</th>
+                        <th className="n">Patient</th>
+                        <th className="n">Healthy median</th>
+                        <th className="n">ALS median</th>
+                        <th>Nearer to</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {VOICE_METRICS.map((m) => {
+                        const val = v[m.key], r = ref[m.ref];
+                        const closer = val == null || !r ? null
+                            : Math.abs(val - r.HC_median) <= Math.abs(val - r.ALS_median) ? "healthy" : "als";
+                        return (
+                            <tr key={m.key}>
+                                <td><span className="with-tip">{m.label} <InfoTip align="start" text={m.help} /></span></td>
+                                <td className="n"><b>{val ?? "—"}</b> <span className="unit">{m.unit}</span></td>
+                                <td className="n mut">{r ? r.HC_median.toFixed(2) : "—"}</td>
+                                <td className="n mut">{r ? r.ALS_median.toFixed(2) : "—"}</td>
+                                <td>{closer && <span className={closer === "als" ? "near-als" : "near-hc"}>{closer === "als" ? "ALS" : "Healthy"}</span>}</td>
+                            </tr>
+                        );
+                    })}
+                </tbody>
+            </table>
+        </div>
     );
 }
 
-export default function VoiceCheck({ sex, voice, setVoice, toast }) {
+export default function VoiceCheck({ sex, voice, setVoice }) {
     const [phase, setPhase] = useState("idle"); // idle | recording | analysing
     const [left, setLeft] = useState(RECORD_SECONDS);
     const [quiet, setQuiet] = useState(false);
@@ -133,13 +143,12 @@ export default function VoiceCheck({ sex, voice, setVoice, toast }) {
     useEffect(() => () => clipUrl && URL.revokeObjectURL(clipUrl), [clipUrl]);
     useEffect(() => () => session.current?.cancel(), []);
 
-    const analyse = async (clip, silent = false) => {
+    const analyse = async (clip) => {
         setPhase("analysing");
         setErr(null);
         try {
             const result = await predictVoice(clip.file, sex);
             setVoice({ clip, result });
-            if (!silent) toast.success("Voice analysed", `Voice biomarker score ${pct(result.voice_risk_score)}`);
         } catch (e) {
             setVoice(null);
             setErr(e.message);
@@ -148,7 +157,6 @@ export default function VoiceCheck({ sex, voice, setVoice, toast }) {
             setPhase("idle");
         }
     };
-
 
     const start = async () => {
         setErr(null);
@@ -188,7 +196,7 @@ export default function VoiceCheck({ sex, voice, setVoice, toast }) {
         } catch {
             if (!/\.(wav|flac|mp3|aiff?)$/i.test(file.name || "")) {
                 setPhase("idle");
-                setErr("This file could not be read as audio. Please upload a WAV, FLAC or MP3 recording.");
+                setErr("This file could not be read as audio. Upload a WAV, FLAC or MP3 recording.");
                 return;
             }
             clip = { file, url: URL.createObjectURL(file), peaks: null, duration: null, name: file.name };
@@ -196,10 +204,10 @@ export default function VoiceCheck({ sex, voice, setVoice, toast }) {
         await analyse(clip);
     };
 
-    const ring = 2 * Math.PI * 34;
     return (
-        <div
-            className={"card voice" + (drag ? " dragging" : "")}
+        <section
+            className={"sheet-sect voice" + (drag ? " dragging" : "")}
+            aria-labelledby="sect-voice"
             onDragOver={(e) => {
                 e.preventDefault();
                 setDrag(true);
@@ -211,102 +219,101 @@ export default function VoiceCheck({ sex, voice, setVoice, toast }) {
                 if (phase === "idle") onFile(e.dataTransfer.files?.[0]);
             }}
         >
-            <div className="card-head">
-                <h2><AudioLines size={18} aria-hidden /> Voice check <span className="mut small">optional</span></h2>
-                {voice && phase === "idle" && (
-                    <button type="button" className="btn ghost sm" onClick={() => setVoice(null)}>
-                        <Trash2 size={14} /> Remove
-                    </button>
-                )}
+            <div className="sheet-margin">
+                <h3 id="sect-voice">Voice check</h3>
+                <p>Optional. A 5-second sustained vowel, scored for bulbar involvement.</p>
             </div>
 
-            {phase === "recording" && (
-                <div className="rec-live" ref={meter}>
-                    <div className="ring">
-                        <svg viewBox="0 0 80 80" aria-hidden>
-                            <circle cx="40" cy="40" r="34" className="ring-bg" />
-                            <circle cx="40" cy="40" r="34" className="ring-fg" strokeDasharray={ring}
-                                    strokeDashoffset={ring * (left / RECORD_SECONDS)} />
-                        </svg>
-                        <span className="ring-num" aria-live="polite">{Math.ceil(left)}</span>
+            <div className="sheet-body">
+                {phase === "recording" && (
+                    <div className="rec-live" ref={meter} style={{ "--p": 1 - left / RECORD_SECONDS }}>
+                        <div className="rec-top">
+                            <span><span className="rec-dot" aria-hidden /> Recording. Keep saying “aaah”.</span>
+                            <span className="rec-left" aria-live="polite">{Math.ceil(left)} s</span>
+                        </div>
+                        <div className="meter-row">
+                            <span>Time</span>
+                            <span className="meter time" aria-hidden><i /></span>
+                        </div>
+                        <div className="meter-row">
+                            <span>Input level</span>
+                            <span className="meter level" aria-hidden><i /></span>
+                        </div>
+                        <p className={"rec-hint" + (quiet ? " warn-text" : "")}>
+                            {quiet ? "Very quiet. Move closer to the microphone." : "Steady pitch and loudness at a comfortable volume."}
+                        </p>
+                        <div>
+                            <button type="button" className="btn sm" onClick={() => session.current?.cancel()}>
+                                Cancel recording
+                            </button>
+                        </div>
                     </div>
-                    <div className="rec-side">
-                        <b><span className="rec-dot" /> Recording… keep saying “aaah”</b>
-                        <div className="level" aria-hidden><i /></div>
-                        <span className={"small " + (quiet ? "warn-text" : "mut")}>
-                            {quiet ? "Very quiet: move closer to the microphone." : "Steady pitch and loudness, comfortable volume."}
-                        </span>
-                        <button type="button" className="btn sm" onClick={() => session.current?.cancel()}>
-                            <Square size={14} /> Cancel
-                        </button>
-                    </div>
-                </div>
-            )}
+                )}
 
-            {phase === "analysing" && (
-                <div className="analysing" role="status">
-                    <Loader2 className="spin" size={22} aria-hidden /> Analysing voice acoustics…
-                </div>
-            )}
-
-            {phase === "idle" && !voice && (
-                <>
-                    <ol className="steps">
-                        <li>Quiet room, microphone about 20 cm from the mouth.</li>
-                        <li>Take a breath, then say a steady <b>“aaah”</b> at a comfortable pitch.</li>
-                        <li>Hold it for the full {RECORD_SECONDS} seconds.</li>
-                    </ol>
-                    <div className="voice-actions">
-                        <button type="button" className="btn primary" onClick={start}>
-                            <Mic size={16} /> Record {RECORD_SECONDS} seconds
-                        </button>
-                        <button type="button" className="btn" onClick={() => fileInput.current?.click()}>
-                            <Upload size={16} /> Upload recording
-                        </button>
-                        <input ref={fileInput} type="file" accept={ACCEPT} hidden
-                               onChange={(e) => {
-                                   onFile(e.target.files?.[0]);
-                                   e.target.value = "";
-                               }} />
-                    </div>
-                    <p className="drop-hint mut small">or drag an audio file onto this card</p>
-                </>
-            )}
-
-            {err && phase === "idle" && (
-                <div className="inline-error" role="alert">
-                    <b>Recording not usable.</b> {err}
-                </div>
-            )}
-
-            {phase === "idle" && voice && (
-                <div className="voice-result">
-                    <Player clip={voice.clip} />
-                    <ScoreBar score={voice.result.voice_risk_score} band={voice.result.band} />
-                    <Metrics v={voice.result} />
-                    <details className="contrib">
-                        <summary>What drove the voice score</summary>
-                        <ul>
-                            {voice.result.top_contributions.map((c) => (
-                                <li key={c.feature}>
-                                    <span>{humanFeature(c.feature)}</span>
-                                    <span className={"mono " + (c.impact > 0 ? "up" : "down")}>
-                                        {c.impact > 0 ? "▲" : "▼"} {Math.abs(c.impact).toFixed(2)}
-                                    </span>
-                                </li>
-                            ))}
-                        </ul>
-                        <p className="mut small">Log-odds contribution of each acoustic feature (▲ towards ALS, ▼ towards healthy).</p>
-                    </details>
-                    <p className="mut small">
-                        Quality: {voice.result.duration_s}s, {Math.round(voice.result.voiced_fraction * 100)}% voiced
-                        {voice.result.sex_used ? ` · analysed as ${voice.result.sex_used === "M" ? "male" : "female"}` : " · sex not set"}
+                {phase === "analysing" && (
+                    <p className="analysing" role="status">
+                        <Loader2 className="spin" size={18} aria-hidden /> Analysing the recording
                     </p>
-                    <button type="button" className="btn" onClick={start}>
-                        <RefreshCw size={14} /> Record again
-                    </button>
-                </div>
-            )}
-        </div>
+                )}
+
+                {phase === "idle" && !voice && (
+                    <>
+                        <ol className="steps">
+                            <li>Quiet room, microphone about 20 cm from the mouth.</li>
+                            <li>Take a breath, then say a steady “aaah” at a comfortable pitch.</li>
+                            <li>Hold it for the full {RECORD_SECONDS} seconds.</li>
+                        </ol>
+                        <div className="voice-actions">
+                            <button type="button" className="btn primary" onClick={start}>
+                                <Mic size={16} aria-hidden /> Record {RECORD_SECONDS} seconds
+                            </button>
+                            <button type="button" className="btn" onClick={() => fileInput.current?.click()}>
+                                <Upload size={16} aria-hidden /> Upload a recording
+                            </button>
+                            <input ref={fileInput} type="file" accept={ACCEPT} hidden
+                                   onChange={(e) => {
+                                       onFile(e.target.files?.[0]);
+                                       e.target.value = "";
+                                   }} />
+                        </div>
+                        <p className="note">You can also drop an audio file onto this section.</p>
+                    </>
+                )}
+
+                {err && phase === "idle" && (
+                    <p className="inline-error" role="alert">
+                        <b>Recording not usable.</b> {err}
+                    </p>
+                )}
+
+                {phase === "idle" && voice && (
+                    <div className="voice-result">
+                        <Player clip={voice.clip} />
+                        <VoiceScore score={voice.result.voice_risk_score} band={voice.result.band} />
+                        <Metrics v={voice.result} />
+                        <details className="contrib">
+                            <summary>What drove the voice score</summary>
+                            <ul>
+                                {voice.result.top_contributions.map((c) => (
+                                    <li key={c.feature}>
+                                        <span>{humanFeature(c.feature)}</span>
+                                        <span className={c.impact > 0 ? "up" : "down"}>{signed(c.impact)}</span>
+                                    </li>
+                                ))}
+                            </ul>
+                            <p className="note">Log-odds contribution of each acoustic feature. Positive values point towards ALS, negative towards healthy.</p>
+                        </details>
+                        <p className="note">
+                            Recording quality: {voice.result.duration_s} s, {Math.round(voice.result.voiced_fraction * 100)}% voiced.{" "}
+                            {voice.result.sex_used ? `Analysed as ${voice.result.sex_used === "M" ? "male" : "female"}.` : "Sex not set."}
+                        </p>
+                        <div className="voice-actions">
+                            <button type="button" className="btn" onClick={start}>Record again</button>
+                            <button type="button" className="btn" onClick={() => setVoice(null)}>Remove recording</button>
+                        </div>
+                    </div>
+                )}
+            </div>
+        </section>
     );
 }
