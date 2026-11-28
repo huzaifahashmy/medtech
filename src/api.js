@@ -51,13 +51,13 @@ export const CASES = [
 
 export const tierOf = (r) =>
     r >= 0.65
-        ? ["High Priority — Expedited Neurology Specialist Referral", "#d23b3b"]
+        ? ["High Priority — Expedited Neurology Specialist Referral", "#ef5b5b"]
         : r >= 0.3
           ? [
                 "Moderate Risk — Targeted Workup & Short-Interval Re-evaluation",
-                "#d98a0b",
+                "#e5a23a",
             ]
-          : ["Low Risk — Routine Primary Care Follow-up", "#0f9d6b"];
+          : ["Low Risk — Routine Primary Care Follow-up", "#34c38f"];
 
 function domains(p) {
     return {

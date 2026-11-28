@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
     PieChart,
     Pie,
@@ -184,7 +184,7 @@ function Gauge({ risk }) {
                         data={data}
                         dataKey="v"
                         startAngle={180}
-                        endAngle={0}
+                        endAngle={-180}
                         cx="50%"
                         cy="85%"
                         innerRadius="95%"
@@ -192,7 +192,7 @@ function Gauge({ risk }) {
                         stroke="none"
                     >
                         <Cell fill={col} />
-                        <Cell fill="#d9e1ea" />
+                        <Cell fill="#2a3441" />
                         <Cell fill="none" />
                     </Pie>
                 </PieChart>
@@ -225,20 +225,17 @@ export default function App() {
     const dlg = useRef();
     const set = (k, v) => setP((p) => ({ ...p, [k]: v }));
 
-    const run = async (p = P, v = voice) => {
-        setWi(null);
-        setRes(await predictClinical(p, v ? v.voice_risk_score : null));
-    };
+    useEffect(() => {
+        predictClinical(P, voice ? voice.voice_risk_score : null).then((r) => {
+            setRes(r);
+            setWi(null);
+        });
+    }, [P, voice]);
     const loadCase = (i) => {
         setP({ ...CASES[i] });
         setVoice(null);
-        run(CASES[i], null);
     };
-    const getVoice = async (file) => {
-        const v = await predictVoice(file);
-        setVoice(v);
-        run(P, v);
-    };
+    const getVoice = async (file) => setVoice(await predictVoice(file));
     const record = () => {
         let n = 4;
         setCount(n);
@@ -301,9 +298,6 @@ export default function App() {
                                     ))}
                                 </div>
                             ))}
-                            <button className="pri" onClick={() => run()}>
-                                Run clinical risk assessment
-                            </button>
                         </div>
                         <div className="card">
                             <h2>Voice check (optional)</h2>
@@ -352,10 +346,7 @@ export default function App() {
                                     </span>{" "}
                                     <button
                                         className="btn"
-                                        onClick={() => {
-                                            setVoice(null);
-                                            run(P, null);
-                                        }}
+                                        onClick={() => setVoice(null)}
                                     >
                                         Clear voice data
                                     </button>
@@ -372,8 +363,8 @@ export default function App() {
                     <section>
                         {!res ? (
                             <div className="card empty">
-                                Choose a demo case or enter exam findings, then
-                                run the assessment.
+                                Results update live as you enter exam findings.
+                                Try a demo case above.
                             </div>
                         ) : (
                             <>
@@ -393,7 +384,7 @@ export default function App() {
                                     <Gauge risk={res.final_risk} />
                                     <span
                                         className="tier"
-                                        style={{ background: col }}
+                                        style={{ borderLeftColor: col }}
                                     >
                                         {tier}
                                     </span>
@@ -463,13 +454,16 @@ export default function App() {
                                                     type="category"
                                                     dataKey="domain"
                                                     width={140}
-                                                    tick={{ fontSize: 13 }}
+                                                    tick={{
+                                                        fontSize: 13,
+                                                        fill: "#8b93a1",
+                                                    }}
                                                     axisLine={false}
                                                     tickLine={false}
                                                 />
                                                 <ReferenceLine
                                                     x={0}
-                                                    stroke="#5b6b80"
+                                                    stroke="#6b7787"
                                                 />
                                                 <Bar
                                                     dataKey="impact"
@@ -482,8 +476,8 @@ export default function App() {
                                                                 fill={
                                                                     d.impact >=
                                                                     0
-                                                                        ? "#d23b3b"
-                                                                        : "#2a7fb8"
+                                                                        ? "#ef5b5b"
+                                                                        : "#4a9fe0"
                                                                 }
                                                             />
                                                         ),
@@ -492,6 +486,7 @@ export default function App() {
                                                         dataKey="impact"
                                                         position="right"
                                                         fontSize={12}
+                                                        fill="#c9d3df"
                                                     />
                                                 </Bar>
                                             </BarChart>
