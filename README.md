@@ -1,16 +1,23 @@
-# React + Vite
+# Explainable ML-Based Early ALS Clinical Triage
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+This is a React UI (repo root, Vite) plus a FastAPI backend (`backend/`). The backend runs late fusion of a clinical model and a voice model.
 
-Currently, two official plugins are available:
+```
+UI (React, :5173) ──► FastAPI (:8000) ──► clinical model (XGBoost + SHAP)   ┐
+                                    └──► voice model (VOC-ALS, "aaah")      ┴─► 0.75·clinical + 0.25·voice
+```
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Run the demo
+```bash
+# 1) backend
+cd backend
+uv venv --python 3.12 .venv && uv pip install -r requirements.txt
+.venv/Scripts/python -m uvicorn app.main:app --port 8000
 
-## React Compiler
+# 2) frontend (new terminal, repo root)
+npm install
+npm run dev            # open http://localhost:5173
+```
+For the voice check, either click **Record 4 seconds** and allow the microphone (it records an "aaah"), or upload a `.wav`.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the Oxlint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and Oxlint's TypeScript related rules in your project.
+See [backend/README.md](backend/README.md) for the API, the models, validation results and limitations.

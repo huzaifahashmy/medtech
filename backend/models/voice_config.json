@@ -1,0 +1,59 @@
+{
+  "model_file": "voc_voice_model_A.joblib",
+  "training_prevalence": 0.6666666666666666,
+  "prior_correction_factor": 0.5000000000000001,
+  "neutral_score": 0.5,
+  "bands": {
+    "low_below": 0.4,
+    "elevated_from": 0.5
+  },
+  "alert_threshold": 0.6131,
+  "alert_threshold_basis": "90th percentile of healthy speakers' nested-CV scores (90% specificity)",
+  "alert_sensitivity_all_als": 0.333,
+  "alert_sensitivity_als_normal_speech": 0.226,
+  "median_score": {
+    "HC": 0.407,
+    "ALS": 0.554
+  },
+  "reference_values": {
+    "vf_jitter_local": {
+      "label": "Jitter (local, %)",
+      "HC_median": 0.54,
+      "ALS_median": 0.714
+    },
+    "vf_shimmer_local": {
+      "label": "Shimmer (local, %)",
+      "HC_median": 5.217,
+      "ALS_median": 5.714
+    },
+    "vf_hnr_db": {
+      "label": "HNR (dB)",
+      "HC_median": 17.239,
+      "ALS_median": 15.715
+    },
+    "vf_cpps_db": {
+      "label": "CPPS (dB)",
+      "HC_median": 16.514,
+      "ALS_median": 14.653
+    },
+    "vf_f0_std_st": {
+      "label": "Pitch variability (semitones)",
+      "HC_median": 0.591,
+      "ALS_median": 1.137
+    }
+  },
+  "nested_cv": {
+    "n_features": 60.0,
+    "AUC": 0.7321,
+    "Accuracy@0.5": 0.7033,
+    "BalancedAcc@prev": 0.6676,
+    "Sensitivity@prev": 0.6216,
+    "Specificity@prev": 0.7137,
+    "AUC_sd": 0.0142
+  },
+  "quality_gate": {
+    "min_duration_s": 1.0,
+    "min_voiced_frac": 0.5
+  },
+  "sample_rate": 8000
+}

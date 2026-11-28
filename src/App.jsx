@@ -18,6 +18,7 @@ import {
     whatIf,
     predictVoice,
     getBenchmarks,
+    recordWav,
 } from "./api";
 
 const FIELDS = [
@@ -225,37 +226,74 @@ export default function App() {
     const dlg = useRef();
     const set = (k, v) => setP((p) => ({ ...p, [k]: v }));
 
+    const [apiErr, setApiErr] = useState(null);
+    const fail = (what) => (e) => alert(`${what} failed: ${e.message}`);
+
     useEffect(() => {
-        predictClinical(P, voice ? voice.voice_risk_score : null).then((r) => {
-            setRes(r);
-            setWi(null);
-        });
+        let stale = false; // ignore out-of-order responses while the user is typing
+        predictClinical(P, voice ? voice.voice_risk_score : null)
+            .then((r) => {
+                if (stale) return;
+                setRes(r);
+                setWi(null);
+                setApiErr(null);
+            })
+            .catch((e) => !stale && setApiErr(e.message));
+        return () => {
+            stale = true;
+        };
     }, [P, voice]);
     const loadCase = (i) => {
         setP({ ...CASES[i] });
         setVoice(null);
     };
-    const getVoice = async (file) => setVoice(await predictVoice(file));
-    const record = () => {
+    const getVoice = async (file) => {
+        try {
+            setVoice(await predictVoice(file));
+        } catch (e) {
+            fail("Voice check")(e);
+        }
+    };
+    const record = async () => {
         let n = 4;
         setCount(n);
         const t = setInterval(() => {
             n--;
             if (n > 0) setCount(n);
-            else {
-                clearInterval(t);
-                setCount(null);
-                getVoice(null);
-            }
         }, 1000);
+        try {
+            const file = await recordWav(4);
+            clearInterval(t);
+            setCount(null);
+            await getVoice(file);
+        } catch (e) {
+            fail("Recording")(e);
+        } finally {
+            clearInterval(t);
+            setCount(null);
+        }
     };
     const openBench = async () => {
-        setBench(await getBenchmarks());
-        dlg.current.showModal();
+        try {
+            setBench(await getBenchmarks());
+            dlg.current.showModal();
+        } catch (e) {
+            fail("Benchmarks")(e);
+        }
     };
-    const simulate = async (o) => setWi(await whatIf(P, res.voice_risk, o));
+    const simulate = async (o) => {
+        try {
+            setWi(await whatIf(P, res.voice_risk, o));
+        } catch (e) {
+            fail("What-if")(e);
+        }
+    };
 
     const [tier, col] = res ? tierOf(res.final_risk) : [];
+    // SHAP is in log-odds: scale the axis to the data, symmetric around 0
+    const shapMax = res
+        ? Math.max(0.5, ...res.domain_shap.map((d) => Math.abs(d.impact))) * 1.2
+        : 1;
     return (
         <>
             <div id="app">
@@ -361,6 +399,7 @@ export default function App() {
                     </section>
 
                     <section>
+                        {apiErr && <div className="alert">Backend error: {apiErr}</div>}
                         {!res ? (
                             <div className="card empty">
                                 Results update live as you enter exam findings.
@@ -438,7 +477,7 @@ export default function App() {
                                 </div>
                                 <div className="card">
                                     <h2>Clinical drivers</h2>
-                                    <div style={{ height: 230 }}>
+                                    <div style={{ height: 270 }}>
                                         <ResponsiveContainer>
                                             <BarChart
                                                 data={res.domain_shap}
@@ -447,13 +486,13 @@ export default function App() {
                                             >
                                                 <XAxis
                                                     type="number"
-                                                    domain={[-0.4, 0.4]}
+                                                    domain={[-shapMax, shapMax]}
                                                     hide
                                                 />
                                                 <YAxis
                                                     type="category"
                                                     dataKey="domain"
-                                                    width={140}
+                                                    width={170}
                                                     tick={{
                                                         fontSize: 13,
                                                         fill: "#8b93a1",
@@ -493,7 +532,7 @@ export default function App() {
                                         </ResponsiveContainer>
                                     </div>
                                     <small className="mut">
-                                        Red pushes ALS risk up; blue lowers it.
+                                        Red pushes ALS risk up; blue lowers it (SHAP, log-odds).
                                     </small>
                                     <p
                                         style={{
@@ -570,12 +609,12 @@ export default function App() {
                 <dialog ref={dlg}>
                     <h2>Model validation</h2>
                     <p className="mut">
-                        Placeholder figures from the mock GET /benchmarks.
+                        Live figures from GET /benchmarks.
                     </p>
                     {bench &&
                         [
                             [
-                                "Voice model (validated on real recordings, Minsk 2020)",
+                                "Voice model (validated on real recordings, VOC-ALS)",
                                 bench.voice,
                             ],
                             [
