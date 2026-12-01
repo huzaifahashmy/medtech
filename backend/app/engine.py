@@ -174,7 +174,8 @@ class TriageEngine:
     def _summary(p, shap_rows, final, voice_risk, alert) -> str:
         up = [r["domain"] for r in sorted(shap_rows, key=lambda r: -r["impact"]) if r["impact"] > 0.1][:2]
         down = [r["domain"] for r in sorted(shap_rows, key=lambda r: r["impact"]) if r["impact"] < -0.1][:1]
-        s = (f"Risk is driven mainly by {' and '.join(up)} findings." if up
+        s = (f"The main risk drivers are {' and '.join(up)}." if len(up) > 1
+             else f"The main risk driver is {up[0]}." if up
              else "No single clinical domain strongly raises risk.")
         if down:
             s += f" {down[0]} lowers the score."
@@ -193,7 +194,7 @@ class TriageEngine:
             recs.append({"test": "Order EMG / Nerve Conduction Study",
                          "reason": "Highest impact to resolve uncertainty between ALS and mimics."})
         if voice_risk is None:
-            recs.append({"test": "Run 4-Second Voice Check",
+            recs.append({"test": "Run Voice Check (sustained “aaah”)",
                          "reason": "Adds acoustic evidence of subclinical bulbar involvement."})
         if final >= HIGH_TIER or p.get("shortness_of_breath"):
             recs.append({"test": "Baseline FVC Spirometry",
