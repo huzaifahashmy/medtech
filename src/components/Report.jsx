@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { SECTIONS, formatValue, VOICE_METRICS } from "../lib/fields";
 import { pct, signed, tierOf, VOICE_BAND } from "../lib/risk";
 
-export default function Report({ res, patient, meta, voice, ordered }) {
+export default function Report({ res, patient, sex, voice, ordered }) {
     const [now, setNow] = useState(() => new Date());
     useEffect(() => {
         const on = () => setNow(new Date());
@@ -29,15 +29,8 @@ export default function Report({ res, patient, meta, voice, ordered }) {
             <table className="rp-patient">
                 <tbody>
                     <tr>
-                        <th>Patient</th><td>{meta.name || "—"}</td>
-                        <th>ID / MRN</th><td>{meta.mrn || "—"}</td>
-                    </tr>
-                    <tr>
                         <th>Age</th><td>{patient.age} years</td>
-                        <th>Sex</th><td>{meta.sex === "M" ? "Male" : meta.sex === "F" ? "Female" : "—"}</td>
-                    </tr>
-                    <tr>
-                        <th>Referring clinician</th><td colSpan={3}>{meta.clinician || "—"}</td>
+                        <th>Sex</th><td>{sex === "M" ? "Male" : sex === "F" ? "Female" : "—"}</td>
                     </tr>
                 </tbody>
             </table>

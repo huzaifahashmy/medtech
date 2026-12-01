@@ -1,76 +1,46 @@
 /*
  * NeuroTriage: an exam sheet and a report.
- * Colour is reserved for clinical meaning (urgent / refer / routine, raises / lowers risk).
- * Everything else is ink on paper. Selected and focused controls use blue-black, the ink of clinical notes.
+ * One light clinical theme. Colour is reserved for clinical meaning:
+ * green = routine, amber = refer, red = urgent, blue = lowers risk.
+ * Selected and focused controls use deep teal.
  */
 :root {
     color-scheme: light;
-    --page: #f5f6f6;
+    --page: #e8edf3;
     --sheet: #ffffff;
-    --report: #ecefee;
-    --fill: #eff1f3;
-    --grid: #edf0f2;
+    --report: #f4f7fa;
+    --fill: #eaeff5;
+    --grid: #eef2f6;
 
-    --ink: #1a212b;
-    --ink-2: #545d69;
-    --ink-3: #8a929c;
+    --ink: #14202e;
+    --ink-2: #4a5868;
+    --ink-3: #667384;
 
-    --rule: #d3d8dd;
-    --rule-soft: #e7eaed;
-    --rule-strong: #b4bcc4;
+    --rule: #d0d8e1;
+    --rule-soft: #e4e9ef;
+    --rule-strong: #aab6c3;
 
-    --select: #22406a;
-    --select-hover: #19324f;
+    --select: #0c5a68;
+    --select-hover: #094653;
     --select-ink: #ffffff;
-    --select-soft: rgba(34, 64, 106, 0.07);
+    --select-soft: rgba(12, 90, 104, 0.08);
 
-    --urgent: #a3262a;
-    --refer: #8c5a00;
-    --routine: #4d5b6b;
-    --lowers: #2e5c8a;
-    --err: #a3262a;
+    --urgent: #b42318;
+    --refer: #a35f00;
+    --routine: #157a3e;
+    --lowers: #1d5fa8;
+    --err: #b42318;
 
-    --float: 0 10px 30px rgba(20, 28, 38, 0.16);
-    --zone: 22%;
+    --float: 0 10px 30px rgba(20, 32, 46, 0.16);
+    --zone: 26%;
     --r: 6px;
     --font: "Atkinson Hyperlegible Next Variable", "Atkinson Hyperlegible Next", system-ui, "Segoe UI", Roboto, sans-serif;
     --mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
 }
 
-:root[data-theme="dark"] {
-    color-scheme: dark;
-    --page: #181b1f;
-    --sheet: #212529;
-    --report: #262c2e;
-    --fill: #2c3137;
-    --grid: #2a2f34;
-
-    --ink: #e6e8ea;
-    --ink-2: #a9b1ba;
-    --ink-3: #7c858f;
-
-    --rule: #363c43;
-    --rule-soft: #2c3137;
-    --rule-strong: #4b535c;
-
-    --select: #9db7d8;
-    --select-hover: #b4c8e2;
-    --select-ink: #14202f;
-    --select-soft: rgba(157, 183, 216, 0.12);
-
-    --urgent: #e59890;
-    --refer: #d8ae66;
-    --routine: #a8b4c1;
-    --lowers: #91b3db;
-    --err: #e59890;
-
-    --float: 0 12px 34px rgba(0, 0, 0, 0.5);
-    --zone: 34%;
-}
-
 /* ------------------------------------------------------------------ base */
 *, *::before, *::after { box-sizing: border-box; }
-html { background: var(--page); }
+html { background: var(--page); overflow-x: hidden; } /* stop the page from sliding sideways */
 body {
     margin: 0;
     min-height: 100vh;
@@ -167,18 +137,11 @@ code { font-family: var(--mono); font-size: 0.86em; background: var(--fill); pad
 
 /* ------------------------------------------------------------------ exam sheet (input) */
 .sheet { background: var(--sheet); border: 1px solid var(--rule); border-radius: var(--r); }
-.sheet-head {
-    display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap;
-    padding: 16px 24px 14px; border-bottom: 1px solid var(--rule);
-}
-.sheet-head h2 { font-size: 17px; font-weight: 700; }
-.sheet-head p { font-size: 13.5px; color: var(--ink-2); }
-
 .sheet-sect {
     display: grid; grid-template-columns: 168px minmax(0, 1fr); gap: 0 24px;
     padding: 16px 24px; border-top: 1px solid var(--rule);
 }
-.sheet-head + .sheet-sect { border-top: 0; }
+.sheet > .sheet-sect:first-child { border-top: 0; }
 .sheet-margin h3 { font-size: 15px; font-weight: 700; padding-top: 6px; }
 .sheet-margin p { margin-top: 4px; font-size: 13px; line-height: 1.45; color: var(--ink-2); }
 .sheet-margin .abn-count { display: flex; align-items: center; gap: 6px; color: var(--refer); font-weight: 600; }
@@ -197,13 +160,7 @@ code { font-family: var(--mono); font-size: 0.86em; background: var(--fill); pad
 .field-control { margin-left: auto; }
 .field-error { flex-basis: 100%; text-align: right; font-size: 13px; color: var(--err); font-weight: 600; }
 
-.meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 16px; padding-top: 2px; }
-.text-field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
-.text-field input {
-    padding: 7px 10px; min-height: 36px; border: 1px solid var(--rule-strong); border-radius: var(--r);
-    background: var(--sheet); font-size: 15px; color: var(--ink);
-}
-.text-field input:focus { outline: none; border-color: var(--select); box-shadow: 0 0 0 1px var(--select); }
+.voice-sex { margin: -6px 0 12px; border-bottom: 1px solid var(--rule-soft); }
 
 /* ------------------------------------------------------------------ controls */
 .btn {
@@ -517,8 +474,7 @@ input[type="checkbox"] { accent-color: var(--select); }
     .app { padding: 16px 16px 32px; }
     .examples-label { width: 100%; }
     .example-new { margin-left: 0; }
-    .sheet-head, .sheet-sect { padding-left: 16px; padding-right: 16px; }
-    .meta-grid { grid-template-columns: minmax(0, 1fr); }
+    .sheet-sect { padding-left: 16px; padding-right: 16px; }
     .report-pane { padding: 20px 16px; }
     .verdict { font-size: 23px; }
     .score-row { grid-template-columns: minmax(0, 1fr); gap: 14px; }
@@ -534,7 +490,7 @@ input[type="checkbox"] { accent-color: var(--select); }
 .report { display: none; }
 @media print {
     @page { size: A4; margin: 16mm 14mm; }
-    :root, :root[data-theme="dark"] { color-scheme: light; --urgent: #a3262a; --refer: #8c5a00; --routine: #4d5b6b; }
+    :root { color-scheme: light; }
     html, body { background: #fff !important; }
     body { color: #111; font-size: 11pt; }
     .topbar, .app, .toasts, .modal { display: none !important; }

@@ -1,5 +1,5 @@
 import { DEMO_CASES, isPositive, SECTIONS } from "../lib/fields";
-import { InfoTip, NumberField, Segmented, Term, Toggle } from "./ui";
+import { NumberField, Segmented, Term, Toggle } from "./ui";
 
 export function ExamplePicker({ activeId, onPick, onNew }) {
     const active = DEMO_CASES.find((c) => c.id === activeId);
@@ -71,42 +71,4 @@ export function ExamSections({ patient, setField, errors }) {
             </section>
         );
     });
-}
-
-export function PatientDetails({ meta, setMeta, onSexChange }) {
-    const up = (k) => (e) => setMeta((m) => ({ ...m, [k]: e.target.value }));
-    return (
-        <section className="sheet-sect" aria-labelledby="sect-patient">
-            <div className="sheet-margin">
-                <h3 id="sect-patient">Patient</h3>
-                <p>Optional. Printed on the referral letter and kept only in this browser.</p>
-            </div>
-            <div className="sheet-body meta-grid">
-                <label className="text-field">
-                    <span>Name</span>
-                    <input value={meta.name} onChange={up("name")} autoComplete="off" />
-                </label>
-                <label className="text-field">
-                    <span>Patient ID or MRN</span>
-                    <input value={meta.mrn} onChange={up("mrn")} autoComplete="off" />
-                </label>
-                <label className="text-field">
-                    <span>Referring clinician</span>
-                    <input value={meta.clinician} onChange={up("clinician")} autoComplete="off" />
-                </label>
-                <div className="text-field">
-                    <span className="with-tip">
-                        Sex
-                        <InfoTip align="end" text="Used only by the voice analysis (pitch range and one sex feature). The clinical model does not use it." />
-                    </span>
-                    <Segmented
-                        label="Sex"
-                        value={meta.sex}
-                        options={[["F", "Female"], ["M", "Male"], [null, "Not set"]]}
-                        onChange={onSexChange}
-                    />
-                </div>
-            </div>
-        </section>
-    );
 }

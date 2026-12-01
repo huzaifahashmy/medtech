@@ -1,27 +1,25 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CircleHelp, Moon, Printer, RefreshCw, ShieldCheck, Sun, WifiOff } from "lucide-react";
+import { CircleHelp, Printer, RefreshCw, ShieldCheck, WifiOff } from "lucide-react";
 import { predictClinical, predictVoice } from "./api";
 import { DEMO_CASES, NEW_PATIENT, validate } from "./lib/fields";
-import { useBackendHealth, useDebounced, useTheme } from "./lib/hooks";
+import { useBackendHealth, useDebounced } from "./lib/hooks";
 import { pct, tierOf } from "./lib/risk";
 import { useToast } from "./lib/toast";
 import { ToastProvider } from "./components/Toasts";
-import { ExamplePicker, ExamSections, PatientDetails } from "./components/Intake";
+import { ExamplePicker, ExamSections } from "./components/Intake";
 import VoiceCheck from "./components/VoiceCheck";
 import { Assessment, BulbarAlert, Drivers, Recommendations, ResultsSkeleton, WhatIf } from "./components/Results";
 import { HowItWorksModal, ValidationModal } from "./components/InfoModals";
 import Report from "./components/Report";
 
-const EMPTY_META = { name: "", mrn: "", clinician: "", sex: null };
 const STATUS_TEXT = { online: "Models loaded", checking: "Connecting", offline: "Backend offline" };
 
 function Shell() {
     const toast = useToast();
-    const [theme, toggleTheme] = useTheme();
     const health = useBackendHealth();
     const first = DEMO_CASES[0];
     const [patient, setPatient] = useState({ ...first.patient });
-    const [meta, setMeta] = useState({ ...EMPTY_META, sex: first.sex });
+    const [sex, setSex] = useState(first.sex); // used only by the voice model
     const [caseId, setCaseId] = useState(first.id);
     const [voice, setVoice] = useState(null); // { clip, result } | null
     const [res, setRes] = useState(null);
@@ -65,21 +63,21 @@ function Shell() {
     }, []);
     const loadCase = (c) => {
         setPatient({ ...c.patient });
-        setMeta((m) => ({ ...m, sex: c.sex }));
+        setSex(c.sex);
         setCaseId(c.id);
         setVoice(null);
         setOrdered([]);
     };
     const newPatient = () => {
         setPatient({ ...NEW_PATIENT });
-        setMeta((m) => ({ ...EMPTY_META, clinician: m.clinician }));
+        setSex(null);
         setCaseId(null);
         setVoice(null);
         setOrdered([]);
     };
     // the voice model uses sex (pitch range + a feature): re-score the same recording when it changes
     const changeSex = (sex) => {
-        setMeta((m) => ({ ...m, sex }));
+        setSex(sex);
         if (!voice) return;
         const clip = voice.clip;
         predictVoice(clip.file, sex)
@@ -127,10 +125,6 @@ function Shell() {
                         <button className="btn-text" onClick={printReport} disabled={!res} aria-label="Print referral letter">
                             <Printer size={18} aria-hidden /><span>Print letter</span>
                         </button>
-                        <button className="icon-btn" onClick={toggleTheme}
-                                aria-label={theme === "light" ? "Switch to dark theme" : "Switch to light theme"}>
-                            {theme === "light" ? <Moon size={18} /> : <Sun size={18} />}
-                        </button>
                     </nav>
                 </div>
             </header>
@@ -153,15 +147,10 @@ function Shell() {
                 </div>
 
                 <main className="workspace">
-                    <div className="sheet" aria-labelledby="exam-h">
-                        <div className="sheet-head">
-                            <h2 id="exam-h">Examination</h2>
-                            <p>The assessment updates as you edit.</p>
-                        </div>
-                        <PatientDetails meta={meta} setMeta={setMeta} onSexChange={changeSex} />
+                    <section className="sheet" aria-label="Examination">
                         <ExamSections patient={patient} setField={setField} errors={errors} />
-                        <VoiceCheck sex={meta.sex} voice={voice} setVoice={setVoice} />
-                    </div>
+                        <VoiceCheck sex={sex} onSexChange={changeSex} voice={voice} setVoice={setVoice} />
+                    </section>
 
                     <aside className="report-pane" id="results" aria-label="Assessment" aria-live="polite">
                         {apiErr && apiErr.status !== 0 && (
@@ -200,7 +189,7 @@ function Shell() {
                 </footer>
             </div>
 
-            <Report res={res} patient={dPatient} meta={meta} voice={voice} ordered={ordered} />
+            <Report res={res} patient={dPatient} sex={sex} voice={voice} ordered={ordered} />
             <ValidationModal open={modal === "validation"} onClose={() => setModal(null)} />
             <HowItWorksModal open={modal === "how"} onClose={() => setModal(null)} />
         </>

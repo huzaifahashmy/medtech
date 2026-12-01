@@ -4,7 +4,7 @@ import { predictVoice } from "../api";
 import { record, toWav } from "../lib/recorder";
 import { VOICE_METRICS } from "../lib/fields";
 import { pct, signed, VOICE_BAND } from "../lib/risk";
-import { InfoTip, RangeScale } from "./ui";
+import { InfoTip, RangeScale, Segmented, Term } from "./ui";
 
 export const RECORD_SECONDS = 5;
 const ACCEPT = ".wav,.flac,.mp3,.m4a,.ogg,.webm,.aiff,audio/*";
@@ -129,7 +129,9 @@ function Metrics({ v }) {
     );
 }
 
-export default function VoiceCheck({ sex, voice, setVoice }) {
+const SEX_OPTIONS = [["F", "Female"], ["M", "Male"], [null, "Not set"]];
+
+export default function VoiceCheck({ sex, onSexChange, voice, setVoice }) {
     const [phase, setPhase] = useState("idle"); // idle | recording | analysing
     const [left, setLeft] = useState(RECORD_SECONDS);
     const [quiet, setQuiet] = useState(false);
@@ -225,6 +227,19 @@ export default function VoiceCheck({ sex, voice, setVoice }) {
             </div>
 
             <div className="sheet-body">
+                {phase === "idle" && (
+                    <div className="field voice-sex">
+                        <div className="field-label">
+                            <Term text="Used only by the voice analysis: it sets the pitch range used to measure the voice and is one of the voice model's inputs. The clinical model does not use it.">
+                                Sex
+                            </Term>
+                        </div>
+                        <div className="field-control">
+                            <Segmented label="Sex" value={sex} options={SEX_OPTIONS} onChange={onSexChange} />
+                        </div>
+                    </div>
+                )}
+
                 {phase === "recording" && (
                     <div className="rec-live" ref={meter} style={{ "--p": 1 - left / RECORD_SECONDS }}>
                         <div className="rec-top">

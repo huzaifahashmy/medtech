@@ -1,35 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getHealth } from "../api";
 
-const store = {
-    get(k, d) {
-        try {
-            const v = localStorage.getItem(k);
-            return v == null ? d : v;
-        } catch {
-            return d;
-        }
-    },
-    set(k, v) {
-        try {
-            localStorage.setItem(k, v);
-        } catch {
-            /* storage unavailable (private mode) — preference just won't persist */
-        }
-    },
-};
-
-const systemTheme = () => (window.matchMedia?.("(prefers-color-scheme: dark)").matches ? "dark" : "light");
-
-export function useTheme() {
-    const [theme, setTheme] = useState(() => store.get("nt-theme", systemTheme()));
-    useEffect(() => {
-        document.documentElement.dataset.theme = theme;
-        store.set("nt-theme", theme);
-    }, [theme]);
-    return [theme, () => setTheme((t) => (t === "light" ? "dark" : "light"))];
-}
-
 const reduceMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
 
 /** Eases a number towards its target, so a score visibly moves when an input changes. */
